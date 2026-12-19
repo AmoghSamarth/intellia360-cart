@@ -17,13 +17,17 @@ import {
   getCountryByCode,
   getCurrencyByCode,
 } from './data/pricingConfig.js';
+import {
+  getLessonPreviewPath,
+  parseLessonIdFromPath,
+} from './data/lessonPreviews.js';
 import { calculateOrderSummary } from './utils/cartCalculations.js';
 import { InYourCartSection } from './components/InYourCartSection.jsx';
 import { AddToCartSection } from './components/AddToCartSection.jsx';
 import { OrderSummary } from './components/OrderSummary.jsx';
 import { MembershipSection } from './components/MembershipSection.jsx';
 import { CheckoutModal } from './components/CheckoutModal.jsx';
-import { LessonPreviewModal } from './components/LessonPreviewModal.jsx';
+import { LessonPreviewPage } from './components/LessonPreviewPage.jsx';
 
 const STORAGE_KEY = 'intellia360_cart_state_v1';
 
@@ -42,7 +46,11 @@ function loadPersistedState() {
 export default function App() {
   const [persisted] = useState(() => loadPersistedState());
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [previewLesson, setPreviewLesson] = useState(null);
+  const [previewLessonId, setPreviewLessonId] = useState(() =>
+    typeof window !== 'undefined'
+      ? parseLessonIdFromPath(window.location.pathname)
+      : null
+  );
   const [selectedGrade, setSelectedGrade] = useState(DEFAULT_SELECTED_GRADE);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTopic, setSelectedTopic] = useState('All Topics');
@@ -77,6 +85,35 @@ export default function App() {
     }
   }, [cartIds, selectedPlanIds, billingCycle]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    const handlePopState = () => {
+      setPreviewLessonId(parseLessonIdFromPath(window.location.pathname));
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateToLessonPreview = (lesson) => {
+    if (!lesson) return;
+    const targetPath = getLessonPreviewPath(lesson.id);
+    if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
+      window.history.pushState({ lessonId: lesson.id }, '', targetPath);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    setPreviewLessonId(lesson.id);
+  };
+
+  const navigateBackToCart = () => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    setPreviewLessonId(null);
+  };
+
   const gradeLessons =
     selectedGrade === 'all' ? [] : getLessonsForGrade(selectedGrade);
 
@@ -99,6 +136,8 @@ export default function App() {
     cartMemberships,
     billingCycle,
   });
+
+  const previewLesson = previewLessonId ? getLessonById(previewLessonId) : null;
 
   const handleChangeCountry = (nextCountryCode) => {
     setCountryCode(nextCountryCode);
@@ -148,67 +187,72 @@ export default function App() {
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[#F4F6FB] text-[#141928]">
       <main className="flex-1 min-w-0 p-4 sm:p-5 lg:p-6">
-        <div className="max-w-[1320px] mx-auto space-y-5">
-          {/* Top 2-column grid: Cart + Catalogue on left, Order Summary on right */}
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-5 items-start">
-            <div className="space-y-4 min-w-0">
-              <InYourCartSection
-                items={cartLessons}
-                memberships={cartMemberships}
-                billingCycle={billingCycle}
-                currency={selectedCurrency}
-                onRemoveItem={handleRemoveItem}
-                onRemoveMembership={handleRemoveMembership}
-                onRemoveAll={handleRemoveAll}
-              />
+        {previewLessonId !== null ? (
+          <LessonPreviewPage
+            lesson={previewLesson}
+            currency={selectedCurrency}
+            cartCount={orderSummary.itemCount}
+            isInCart={previewLesson ? cartLessonIds.has(previewLesson.id) : false}
+            cartLessonIds={cartLessonIds}
+            onAddToCart={handleAddToCart}
+            onRemoveFromCart={handleRemoveItem}
+            onBackToCart={navigateBackToCart}
+            onSelectLesson={navigateToLessonPreview}
+          />
+        ) : (
+          <div className="max-w-[1320px] mx-auto space-y-5">
+            {/* Top 2-column grid: Cart + Catalogue on left, Order Summary on right */}
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-5 items-start">
+              <div className="space-y-4 min-w-0">
+                <InYourCartSection
+                  items={cartLessons}
+                  memberships={cartMemberships}
+                  billingCycle={billingCycle}
+                  currency={selectedCurrency}
+                  onRemoveItem={handleRemoveItem}
+                  onRemoveMembership={handleRemoveMembership}
+                  onRemoveAll={handleRemoveAll}
+                />
 
-              <AddToCartSection
-                grades={GRADES}
-                selectedGrade={selectedGrade}
-                onSelectGrade={setSelectedGrade}
-                lessons={visibleLessons}
-                gradeLessons={gradeLessons}
-                searchQuery={searchQuery}
-                onChangeSearch={setSearchQuery}
-                selectedTopic={selectedTopic}
-                onSelectTopic={setSelectedTopic}
-                currency={selectedCurrency}
-                cartLessonIds={cartLessonIds}
-                onAddToCart={handleAddToCart}
-                onAddAll={handleAddAllForGrade}
-                onPreviewLesson={setPreviewLesson}
-                onClearFilters={handleClearFilters}
+                <AddToCartSection
+                  grades={GRADES}
+                  selectedGrade={selectedGrade}
+                  onSelectGrade={setSelectedGrade}
+                  lessons={visibleLessons}
+                  gradeLessons={gradeLessons}
+                  searchQuery={searchQuery}
+                  onChangeSearch={setSearchQuery}
+                  selectedTopic={selectedTopic}
+                  onSelectTopic={setSelectedTopic}
+                  currency={selectedCurrency}
+                  cartLessonIds={cartLessonIds}
+                  onAddToCart={handleAddToCart}
+                  onAddAll={handleAddAllForGrade}
+                  onPreviewLesson={navigateToLessonPreview}
+                  onClearFilters={handleClearFilters}
+                />
+              </div>
+
+              <OrderSummary
+                summary={orderSummary}
+                selectedCountry={selectedCountry}
+                selectedCurrency={selectedCurrency}
+                onOpenCheckout={() => setCheckoutOpen(true)}
               />
             </div>
 
-            <OrderSummary
-              summary={orderSummary}
-              selectedCountry={selectedCountry}
-              selectedCurrency={selectedCurrency}
-              onOpenCheckout={() => setCheckoutOpen(true)}
+            {/* Bottom full-width Membership section */}
+            <MembershipSection
+              plans={MEMBERSHIP_PLANS}
+              billingCycle={billingCycle}
+              currency={selectedCurrency}
+              onChangeBillingCycle={setBillingCycle}
+              selectedPlanIds={selectedPlanIds}
+              onTogglePlan={handleTogglePlan}
             />
           </div>
-
-          {/* Bottom full-width Membership section */}
-          <MembershipSection
-            plans={MEMBERSHIP_PLANS}
-            billingCycle={billingCycle}
-            currency={selectedCurrency}
-            onChangeBillingCycle={setBillingCycle}
-            selectedPlanIds={selectedPlanIds}
-            onTogglePlan={handleTogglePlan}
-          />
-        </div>
+        )}
       </main>
-
-      <LessonPreviewModal
-        lesson={previewLesson}
-        currency={selectedCurrency}
-        isInCart={previewLesson ? cartLessonIds.has(previewLesson.id) : false}
-        onAddToCart={handleAddToCart}
-        onRemoveFromCart={handleRemoveItem}
-        onClose={() => setPreviewLesson(null)}
-      />
 
       <CheckoutModal
         isOpen={checkoutOpen}

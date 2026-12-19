@@ -12,6 +12,7 @@ import {
 import { GradeDropdown } from './GradeDropdown.jsx';
 import { LessonThumbnail } from './LessonThumbnail.jsx';
 import { TOPIC_FILTERS, formatChapterLabel } from '../data/catalogData.js';
+import { getLessonPreviewPath } from '../data/lessonPreviews.js';
 import { formatMoney, getLessonPrice } from '../utils/cartCalculations.js';
 
 export function AddToCartSection({
@@ -347,16 +348,17 @@ export function AddToCartSection({
                       <span className="text-[14px] font-bold text-[#141928] tabular-nums">
                         {formatMoney(price, currency)}
                       </span>
-                      <button
-                        type="button"
+                      <a
+                        href={getLessonPreviewPath(lesson.id)}
                         onClick={(e) => {
+                          e.preventDefault();
                           e.stopPropagation();
                           onPreviewLesson?.(lesson);
                         }}
                         className="text-[11.5px] font-semibold text-[#475569] hover:text-[#2563EB] rounded px-1 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
                       >
                         Preview
-                      </button>
+                      </a>
                     </div>
 
                     <div onClick={(e) => e.stopPropagation()}>

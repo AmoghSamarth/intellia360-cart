@@ -30,7 +30,11 @@ import {
   formatMoney,
   getLessonPrice,
 } from '../src/utils/cartCalculations.js';
-import { getLessonPreviewContent } from '../src/data/lessonPreviews.js';
+import {
+  getLessonPreviewContent,
+  getLessonPreviewPath,
+  parseLessonIdFromPath,
+} from '../src/data/lessonPreviews.js';
 
 const EXPECTED_COUNTS = {
   1: 7,
@@ -183,6 +187,12 @@ test('every one of the 83 syllabus lessons generates unique, grounded preview co
       .exampleExpression,
     '-1 ≤ x < 1'
   );
+
+  // URL route helpers round-trip cleanly
+  const samplePath = getLessonPreviewPath('g8-ch1-algebraic-terms');
+  assert.equal(samplePath, '/lesson/g8-ch1-algebraic-terms');
+  assert.equal(parseLessonIdFromPath(samplePath), 'g8-ch1-algebraic-terms');
+  assert.equal(parseLessonIdFromPath('/'), null);
 });
 
 test('UI components SSR render cleanly across Add All labels, Search, Preview modal, Cart, Membership, and Checkout', async () => {
@@ -204,7 +214,7 @@ test('UI components SSR render cleanly across Add All labels, Search, Preview mo
     const { AddToCartSection } = await vite.ssrLoadModule('/src/components/AddToCartSection.jsx');
     const { InYourCartSection } = await vite.ssrLoadModule('/src/components/InYourCartSection.jsx');
     const { MembershipSection } = await vite.ssrLoadModule('/src/components/MembershipSection.jsx');
-    const { LessonPreviewModal } = await vite.ssrLoadModule('/src/components/LessonPreviewModal.jsx');
+    const { LessonPreviewPage } = await vite.ssrLoadModule('/src/components/LessonPreviewPage.jsx');
     const { OrderSummary } = await vite.ssrLoadModule('/src/components/OrderSummary.jsx');
     const { CheckoutModal } = await vite.ssrLoadModule('/src/components/CheckoutModal.jsx');
 
@@ -284,43 +294,69 @@ test('UI components SSR render cleanly across Add All labels, Search, Preview mo
     assert.match(noResultsHtml, /No matching lessons found/);
     assert.match(noResultsHtml, /Clear search & filters/);
 
-    // Lesson Preview modal (unselected + selected states across multiple grades)
+    // Lesson Preview Page (unselected, selected, and unknown-lesson states)
     const previewHtml = normalizeSsr(
       renderToString(
-        React.createElement(LessonPreviewModal, {
+        React.createElement(LessonPreviewPage, {
           lesson: grade8Lessons[0],
           currency: inr,
+          cartCount: 0,
           isInCart: false,
+          cartLessonIds: new Set(),
           onAddToCart: () => {},
           onRemoveFromCart: () => {},
-          onClose: () => {},
+          onBackToCart: () => {},
+          onSelectLesson: () => {},
         })
       )
     );
-    assert.match(previewHtml, /role="dialog"/);
+    assert.doesNotMatch(previewHtml, /role="dialog"/);
+    assert.match(previewHtml, /Back to Cart/);
     assert.match(previewHtml, /Algebraic terms/);
     assert.match(previewHtml, /3x \+ 2y/);
     assert.match(previewHtml, /Illustrative Preview/);
     assert.match(previewHtml, /Lesson overview/);
     assert.match(previewHtml, /What this topic covers/);
+    assert.match(previewHtml, /More lessons in Grade 8/);
     assert.match(previewHtml, /Add to Cart/);
 
     const selectedPreviewHtml = normalizeSsr(
       renderToString(
-        React.createElement(LessonPreviewModal, {
+        React.createElement(LessonPreviewPage, {
           lesson: getLessonById('g3-ch5-meaning-of-fractions'),
           currency: inr,
+          cartCount: 1,
           isInCart: true,
+          cartLessonIds: new Set(['g3-ch5-meaning-of-fractions']),
           onAddToCart: () => {},
           onRemoveFromCart: () => {},
-          onClose: () => {},
+          onBackToCart: () => {},
+          onSelectLesson: () => {},
         })
       )
     );
     assert.match(selectedPreviewHtml, /Meaning of fractions/);
     assert.match(selectedPreviewHtml, /Grade 3/);
     assert.match(selectedPreviewHtml, /Added to Cart/);
-    assert.match(selectedPreviewHtml, /Remove/);
+    assert.match(selectedPreviewHtml, /Remove from Cart/);
+
+    const notFoundHtml = normalizeSsr(
+      renderToString(
+        React.createElement(LessonPreviewPage, {
+          lesson: null,
+          currency: inr,
+          cartCount: 0,
+          isInCart: false,
+          cartLessonIds: new Set(),
+          onAddToCart: () => {},
+          onRemoveFromCart: () => {},
+          onBackToCart: () => {},
+          onSelectLesson: () => {},
+        })
+      )
+    );
+    assert.match(notFoundHtml, /Lesson not found/);
+    assert.match(notFoundHtml, /Back to Cart/);
 
     // Compact InYourCartSection with >3 items uses scrollable container
     const cartHtml = normalizeSsr(

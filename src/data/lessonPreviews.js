@@ -366,3 +366,12 @@ export function getLessonPreviewContent(lesson) {
     isIllustrativeExample: true,
   };
 }
+
+export function getLessonPreviewPath(lessonId) {
+  return `/lesson/${encodeURIComponent(lessonId)}`;
+}
+
+export function parseLessonIdFromPath(pathname = '/') {
+  const match = String(pathname).match(/^\/lesson\/([^/?#]+)\/?$/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
