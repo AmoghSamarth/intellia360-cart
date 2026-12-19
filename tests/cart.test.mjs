@@ -30,6 +30,7 @@ import {
   formatMoney,
   getLessonPrice,
 } from '../src/utils/cartCalculations.js';
+import { getLessonPreviewContent } from '../src/data/lessonPreviews.js';
 
 const EXPECTED_COUNTS = {
   1: 7,
@@ -150,6 +151,40 @@ test('calculateOrderSummary computes INR totals, bundle discount, tax, membershi
   assert.equal(convertFromINR(115, usd), getLessonPrice(selection[0], usd));
 });
 
+test('every one of the 83 syllabus lessons generates unique, grounded preview content', () => {
+  const overviews = new Set();
+
+  for (const lesson of LESSONS_CATALOG) {
+    const preview = getLessonPreviewContent(lesson);
+    assert.ok(preview);
+    assert.equal(preview.title, lesson.title);
+    assert.equal(preview.gradeLabel, `Grade ${lesson.grade}`);
+    assert.ok(preview.overview.length > 20);
+    assert.ok(Array.isArray(preview.covers) && preview.covers.length >= 2);
+    assert.ok(preview.exampleExpression.length > 0);
+    assert.ok(preview.exampleExplanation.length > 15);
+    assert.equal(preview.isIllustrativeExample, true);
+    overviews.add(preview.overview);
+  }
+
+  // Every lesson produces its own distinct overview
+  assert.equal(overviews.size, 83);
+
+  assert.equal(
+    getLessonPreviewContent(getLessonById('g8-ch1-algebraic-terms')).exampleExpression,
+    '3x + 2y'
+  );
+  assert.equal(
+    getLessonPreviewContent(getLessonById('g8-ch2-solving-linear-equations')).exampleExpression,
+    '2x + y = 10'
+  );
+  assert.equal(
+    getLessonPreviewContent(getLessonById('g8-ch3-representing-solutions-on-number-lines'))
+      .exampleExpression,
+    '-1 ≤ x < 1'
+  );
+});
+
 test('UI components SSR render cleanly across Add All labels, Search, Preview modal, Cart, Membership, and Checkout', async () => {
   const vite = await createServer({
     root: process.cwd(),
@@ -177,10 +212,16 @@ test('UI components SSR render cleanly across Add All labels, Search, Preview mo
     const india = getCountryByCode('IN');
     const grade8Lessons = getLessonsForGrade(8);
 
-    // Default App render
+    // Default App render (without Header or Sidebar)
     const appHtml = normalizeSsr(renderToString(React.createElement(App)));
+    assert.doesNotMatch(appHtml, /YOUR SPACE/);
+    assert.doesNotMatch(appHtml, /Day Streak/);
+    assert.doesNotMatch(appHtml, /Open navigation menu/);
     assert.match(appHtml, /In your cart/);
     assert.match(appHtml, /Your cart is empty/);
+    assert.doesNotMatch(appHtml, /Add to your cart/);
+    assert.match(appHtml, /Lesson Catalogue/);
+    assert.match(appHtml, /12 lessons/);
     assert.match(appHtml, /Search lessons, topics or chapters\.\.\./);
     assert.match(appHtml, /All Topics/);
     assert.match(appHtml, /Add all 12 lessons/);
@@ -243,7 +284,7 @@ test('UI components SSR render cleanly across Add All labels, Search, Preview mo
     assert.match(noResultsHtml, /No matching lessons found/);
     assert.match(noResultsHtml, /Clear search & filters/);
 
-    // Lesson Preview modal
+    // Lesson Preview modal (unselected + selected states across multiple grades)
     const previewHtml = normalizeSsr(
       renderToString(
         React.createElement(LessonPreviewModal, {
@@ -251,15 +292,35 @@ test('UI components SSR render cleanly across Add All labels, Search, Preview mo
           currency: inr,
           isInCart: false,
           onAddToCart: () => {},
+          onRemoveFromCart: () => {},
           onClose: () => {},
         })
       )
     );
     assert.match(previewHtml, /role="dialog"/);
     assert.match(previewHtml, /Algebraic terms/);
-    assert.match(previewHtml, /Grade 8/);
-    assert.match(previewHtml, /Chapter 1/);
+    assert.match(previewHtml, /3x \+ 2y/);
+    assert.match(previewHtml, /Illustrative Preview/);
+    assert.match(previewHtml, /Lesson overview/);
+    assert.match(previewHtml, /What this topic covers/);
     assert.match(previewHtml, /Add to Cart/);
+
+    const selectedPreviewHtml = normalizeSsr(
+      renderToString(
+        React.createElement(LessonPreviewModal, {
+          lesson: getLessonById('g3-ch5-meaning-of-fractions'),
+          currency: inr,
+          isInCart: true,
+          onAddToCart: () => {},
+          onRemoveFromCart: () => {},
+          onClose: () => {},
+        })
+      )
+    );
+    assert.match(selectedPreviewHtml, /Meaning of fractions/);
+    assert.match(selectedPreviewHtml, /Grade 3/);
+    assert.match(selectedPreviewHtml, /Added to Cart/);
+    assert.match(selectedPreviewHtml, /Remove/);
 
     // Compact InYourCartSection with >3 items uses scrollable container
     const cartHtml = normalizeSsr(

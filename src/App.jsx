@@ -18,8 +18,6 @@ import {
   getCurrencyByCode,
 } from './data/pricingConfig.js';
 import { calculateOrderSummary } from './utils/cartCalculations.js';
-import { Header } from './components/Header.jsx';
-import { Sidebar } from './components/Sidebar.jsx';
 import { InYourCartSection } from './components/InYourCartSection.jsx';
 import { AddToCartSection } from './components/AddToCartSection.jsx';
 import { OrderSummary } from './components/OrderSummary.jsx';
@@ -43,7 +41,6 @@ function loadPersistedState() {
 
 export default function App() {
   const [persisted] = useState(() => loadPersistedState());
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [previewLesson, setPreviewLesson] = useState(null);
   const [selectedGrade, setSelectedGrade] = useState(DEFAULT_SELECTED_GRADE);
@@ -150,75 +147,66 @@ export default function App() {
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-[#F4F6FB] text-[#141928]">
-      <Header onOpenMobileNav={() => setMobileNavOpen(true)} />
+      <main className="flex-1 min-w-0 p-4 sm:p-5 lg:p-6">
+        <div className="max-w-[1320px] mx-auto space-y-5">
+          {/* Top 2-column grid: Cart + Catalogue on left, Order Summary on right */}
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-5 items-start">
+            <div className="space-y-4 min-w-0">
+              <InYourCartSection
+                items={cartLessons}
+                memberships={cartMemberships}
+                billingCycle={billingCycle}
+                currency={selectedCurrency}
+                onRemoveItem={handleRemoveItem}
+                onRemoveMembership={handleRemoveMembership}
+                onRemoveAll={handleRemoveAll}
+              />
 
-      <div className="flex flex-1 min-w-0">
-        <Sidebar
-          cartCount={orderSummary.itemCount}
-          mobileOpen={mobileNavOpen}
-          onCloseMobile={() => setMobileNavOpen(false)}
-        />
-
-        <main className="flex-1 min-w-0 p-4 sm:p-5 lg:p-6">
-          <div className="max-w-[1320px] mx-auto space-y-5">
-            {/* Top 2-column grid: Cart + Catalogue on left, Order Summary on right */}
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-5 items-start">
-              <div className="space-y-4 min-w-0">
-                <InYourCartSection
-                  items={cartLessons}
-                  memberships={cartMemberships}
-                  billingCycle={billingCycle}
-                  currency={selectedCurrency}
-                  onRemoveItem={handleRemoveItem}
-                  onRemoveMembership={handleRemoveMembership}
-                  onRemoveAll={handleRemoveAll}
-                />
-
-                <AddToCartSection
-                  grades={GRADES}
-                  selectedGrade={selectedGrade}
-                  onSelectGrade={setSelectedGrade}
-                  lessons={visibleLessons}
-                  gradeLessons={gradeLessons}
-                  searchQuery={searchQuery}
-                  onChangeSearch={setSearchQuery}
-                  selectedTopic={selectedTopic}
-                  onSelectTopic={setSelectedTopic}
-                  currency={selectedCurrency}
-                  cartLessonIds={cartLessonIds}
-                  onAddToCart={handleAddToCart}
-                  onAddAll={handleAddAllForGrade}
-                  onPreviewLesson={setPreviewLesson}
-                  onClearFilters={handleClearFilters}
-                />
-              </div>
-
-              <OrderSummary
-                summary={orderSummary}
-                selectedCountry={selectedCountry}
-                selectedCurrency={selectedCurrency}
-                onOpenCheckout={() => setCheckoutOpen(true)}
+              <AddToCartSection
+                grades={GRADES}
+                selectedGrade={selectedGrade}
+                onSelectGrade={setSelectedGrade}
+                lessons={visibleLessons}
+                gradeLessons={gradeLessons}
+                searchQuery={searchQuery}
+                onChangeSearch={setSearchQuery}
+                selectedTopic={selectedTopic}
+                onSelectTopic={setSelectedTopic}
+                currency={selectedCurrency}
+                cartLessonIds={cartLessonIds}
+                onAddToCart={handleAddToCart}
+                onAddAll={handleAddAllForGrade}
+                onPreviewLesson={setPreviewLesson}
+                onClearFilters={handleClearFilters}
               />
             </div>
 
-            {/* Bottom full-width Membership section */}
-            <MembershipSection
-              plans={MEMBERSHIP_PLANS}
-              billingCycle={billingCycle}
-              currency={selectedCurrency}
-              onChangeBillingCycle={setBillingCycle}
-              selectedPlanIds={selectedPlanIds}
-              onTogglePlan={handleTogglePlan}
+            <OrderSummary
+              summary={orderSummary}
+              selectedCountry={selectedCountry}
+              selectedCurrency={selectedCurrency}
+              onOpenCheckout={() => setCheckoutOpen(true)}
             />
           </div>
-        </main>
-      </div>
+
+          {/* Bottom full-width Membership section */}
+          <MembershipSection
+            plans={MEMBERSHIP_PLANS}
+            billingCycle={billingCycle}
+            currency={selectedCurrency}
+            onChangeBillingCycle={setBillingCycle}
+            selectedPlanIds={selectedPlanIds}
+            onTogglePlan={handleTogglePlan}
+          />
+        </div>
+      </main>
 
       <LessonPreviewModal
         lesson={previewLesson}
         currency={selectedCurrency}
         isInCart={previewLesson ? cartLessonIds.has(previewLesson.id) : false}
         onAddToCart={handleAddToCart}
+        onRemoveFromCart={handleRemoveItem}
         onClose={() => setPreviewLesson(null)}
       />
 
